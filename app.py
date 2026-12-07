@@ -38,23 +38,26 @@ st.markdown(
     """
     <style>
         .main { background-color: #FFFFFF; color: #0F172A; }
-        div[data-testid="stMetric"] {
-            background-color: #F8FAFC;
-            border: 1px solid #CBD5E1;
-            border-left: 4px solid #1B6CA8;
-            padding: 12px 16px;
-            border-radius: 8px;
-        }
-        div[data-testid="stMetric"] label {
+        div[data-testid="stMetric"] label,
+        div[data-testid="stMetric"] label > div,
+        div[data-testid="stMetric"] [data-testid="stMetricLabel"] {
             color: #475569 !important;
             font-weight: 600 !important;
+            white-space: normal !important;
+            overflow: visible !important;
+            text-overflow: clip !important;
+            line-height: 1.25 !important;
         }
-        div[data-testid="stMetricValue"] {
+        div[data-testid="stMetricValue"],
+        div[data-testid="stMetricValue"] > div {
             color: #0F4C81 !important;
             font-weight: 700 !important;
-            font-size: 1.35rem !important;
+            font-size: 1.15rem !important;
             white-space: normal !important;
-            line-height: 1.2 !important;
+            overflow: visible !important;
+            text-overflow: clip !important;
+            line-height: 1.25 !important;
+            word-break: break-word !important;
         }
         h1, h2, h3 { color: #0F4C81; }
     </style>
