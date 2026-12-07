@@ -3,12 +3,11 @@ EduPro – Data-Driven Learner Intelligence and Course Preference Analysis
 Interactive Streamlit Dashboard Application.
 """
 import os
-import streamlit as st
 import pandas as pd
 import plotly.express as px
+import streamlit as st
 
-from src.data_loader import prepare_integrated_dataset
-from src.kpis import compute_kpis
+from dashboard.filters import render_sidebar_filters
 from src.charts import (
     chart_01_age_histogram,
     chart_02_gender_donut,
@@ -23,7 +22,9 @@ from src.charts import (
     chart_11_teacher_expertise,
     chart_12_teacher_exp_vs_rating,
 )
-from dashboard.filters import render_sidebar_filters
+from src.data_loader import prepare_integrated_dataset
+from src.kpis import compute_kpis
+from src.retention_model import simulate_second_course_lift, train_retention_model
 
 st.set_page_config(
     page_title="EduPro – Learner Intelligence Dashboard",
@@ -51,6 +52,9 @@ st.markdown(
         div[data-testid="stMetricValue"] {
             color: #0F4C81 !important;
             font-weight: 700 !important;
+            font-size: 1.35rem !important;
+            white-space: normal !important;
+            line-height: 1.2 !important;
         }
         h1, h2, h3 { color: #0F4C81; }
     </style>
@@ -58,10 +62,36 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
+
 @st.cache_data
 def get_data():
-    filepath = "data/EduPro Online Platform.xlsx" if os.path.exists("data/EduPro Online Platform.xlsx") else "EduPro Online Platform.xlsx"
+    filepath = (
+        "data/EduPro Online Platform.xlsx"
+        if os.path.exists("data/EduPro Online Platform.xlsx")
+        else "EduPro Online Platform.xlsx"
+    )
     return prepare_integrated_dataset(filepath)
+
+
+def render_clean_kpi_card(title: str, value: str, subtitle: str = "") -> None:
+    """Render full-text KPI cards without ellipsis truncation."""
+    st.markdown(
+        f"""
+        <div style="
+            background:#F8FAFC;
+            border:1px solid #CBD5E1;
+            border-left:4px solid #1B6CA8;
+            border-radius:8px;
+            padding:12px 16px;
+            min-height:105px;
+        ">
+            <div style="font-size:12px;color:#475569;font-weight:600;margin-bottom:4px;">{title}</div>
+            <div style="font-size:20px;color:#0F4C81;font-weight:700;line-height:1.25;word-break:break-word;">{value}</div>
+            <div style="font-size:11.5px;color:#64748B;margin-top:4px;">{subtitle}</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
 
 df, users_df, courses_df, teachers_df, val_report = get_data()
@@ -153,7 +183,16 @@ elif section == "3. Enrollment Intelligence":
             color_discrete_sequence=["#1B6CA8"],
             title="Enrollment Frequency Distribution (Courses Taken per Learner)",
         )
-        fig_freq.update_layout(template="plotly_white", plot_bgcolor="white", paper_bgcolor="white", font=dict(color="#0F172A"), title_font=dict(color="#0F4C81", size=16), legend=dict(font=dict(color="#0F172A")), xaxis=dict(tickfont=dict(color="#1E293B"), title_font=dict(color="#0F172A")), yaxis=dict(tickfont=dict(color="#1E293B"), title_font=dict(color="#0F172A")))
+        fig_freq.update_layout(
+            template="plotly_white",
+            plot_bgcolor="white",
+            paper_bgcolor="white",
+            font=dict(color="#0F172A"),
+            title_font=dict(color="#0F4C81", size=16),
+            legend=dict(font=dict(color="#0F172A")),
+            xaxis=dict(tickfont=dict(color="#1E293B"), title_font=dict(color="#0F172A")),
+            yaxis=dict(tickfont=dict(color="#1E293B"), title_font=dict(color="#0F172A")),
+        )
         st.plotly_chart(fig_freq, use_container_width=True, theme=None)
 
     st.markdown("### Top 10 Most Active Learners (Filtered Selection)")
@@ -210,12 +249,30 @@ elif section == "6. Time-Based Trends":
     with c1:
         q_df = filtered_df.groupby("Quarter").size().reset_index(name="Enrollments")
         fig_q = px.bar(q_df, x="Quarter", y="Enrollments", text_auto=True, color_discrete_sequence=["#0F4C81"], title="Quarterly Enrollment Volume")
-        fig_q.update_layout(template="plotly_white", plot_bgcolor="white", paper_bgcolor="white", font=dict(color="#0F172A"), title_font=dict(color="#0F4C81", size=16), legend=dict(font=dict(color="#0F172A")), xaxis=dict(tickfont=dict(color="#1E293B"), title_font=dict(color="#0F172A")), yaxis=dict(tickfont=dict(color="#1E293B"), title_font=dict(color="#0F172A")))
+        fig_q.update_layout(
+            template="plotly_white",
+            plot_bgcolor="white",
+            paper_bgcolor="white",
+            font=dict(color="#0F172A"),
+            title_font=dict(color="#0F4C81", size=16),
+            legend=dict(font=dict(color="#0F172A")),
+            xaxis=dict(tickfont=dict(color="#1E293B"), title_font=dict(color="#0F172A")),
+            yaxis=dict(tickfont=dict(color="#1E293B"), title_font=dict(color="#0F172A")),
+        )
         st.plotly_chart(fig_q, use_container_width=True, theme=None)
     with c2:
         cat_month = filtered_df.groupby(["Month", "CourseCategory"]).size().reset_index(name="Enrollments")
         fig_cm = px.line(cat_month, x="Month", y="Enrollments", color="CourseCategory", title="Monthly Enrollments by Course Category")
-        fig_cm.update_layout(template="plotly_white", plot_bgcolor="white", paper_bgcolor="white", font=dict(color="#0F172A"), title_font=dict(color="#0F4C81", size=16), legend=dict(font=dict(color="#0F172A")), xaxis=dict(tickfont=dict(color="#1E293B"), title_font=dict(color="#0F172A")), yaxis=dict(tickfont=dict(color="#1E293B"), title_font=dict(color="#0F172A")))
+        fig_cm.update_layout(
+            template="plotly_white",
+            plot_bgcolor="white",
+            paper_bgcolor="white",
+            font=dict(color="#0F172A"),
+            title_font=dict(color="#0F4C81", size=16),
+            legend=dict(font=dict(color="#0F172A")),
+            xaxis=dict(tickfont=dict(color="#1E293B"), title_font=dict(color="#0F172A")),
+            yaxis=dict(tickfont=dict(color="#1E293B"), title_font=dict(color="#0F172A")),
+        )
         st.plotly_chart(fig_cm, use_container_width=True, theme=None)
 
 elif section == "7. Detailed Data Explorer":
@@ -235,18 +292,62 @@ elif section == "8. Key Findings and Recommendations":
     st.markdown(
         """
         ### Major Descriptive Findings
-        1. **Early-Career & Young Adult Dominance:** Learners aged **26–35** represent **48.20%** of users (1,446) and **47.99%** of enrollments (4,799), followed by **18–25** at **37.37%** of users (3,732 enrollments). No learners aged 36+ appear in the platform dataset.
-        2. **Balanced Gender Participation:** Female learners account for **50.67%** of registered users (50.78% of enrollments) and Male learners **49.33%** (49.22% of enrollments), demonstrating consistent gender parity across difficulty levels and subjects.
-        3. **Bimodal Engagement Depth:** While the mean is **3.33 courses per learner**, the median is **1.0**—54.0% of users (1,620) took exactly 1 course, whereas the top 20% power learners (9–16 courses) generated **66.52%** of all enrollments. Zero duplicate `(UserID, CourseID)` re-enrollments exist.
-        4. **Free Course Accessibility:** Free courses drive **64.03%** (6,403) of total enrollments compared to **35.97%** (3,597) for Paid courses (mean paid transaction amount: **$253.36**).
-        5. **Category & Difficulty Preferences:** **Data Science (916)** and **Finance (864)** lead enrollment volume, while **Beginner (3,573)** is the most popular difficulty level. Course rating exhibits a weak-to-moderate positive correlation with enrollment count ($r = 0.29$).
-        6. **Teacher Experience & Rating Association:** Teacher experience correlates positively with teacher rating ($r = 0.60$, $p < 0.001$). Associated enrollments are heavily concentrated among senior instructors such as Yolanda Levine (3,061) and Kimberly Miller (3,025).
-        7. **Stable Monthly Seasonality:** Enrollments remain steady across 2025 (762–899/month), peaking in **June 2025 (899)** and dipping in **October 2025 (762)**.
+1. **Early-Career & Young Adult Dominance:** Learners aged **26–35** represent **48.20%** of users (1,446) and **47.99%** of enrollments (4,799), followed by **18–25** at **37.37%** of users (3,732 enrollments). No learners aged 36+ appear in the platform dataset.
+2. **Balanced Gender Participation:** Female learners account for **50.67%** of registered users (50.78% of enrollments) and Male learners **49.33%** (49.22% of enrollments), demonstrating consistent gender parity across difficulty levels and subjects.
+3. **Bimodal Engagement Depth:** While the mean is **3.33 courses per learner**, the median is **1.0**—54.0% of users (1,620) took exactly 1 course, whereas the top 20% power learners (9–16 courses) generated **66.52%** of all enrollments. Zero duplicate `(UserID, CourseID)` re-enrollments exist.
+4. **Free Course Accessibility:** Free courses drive **64.03%** (6,403) of total enrollments compared to **35.97%** (3,597) for Paid courses (mean paid transaction amount: **$253.36**).
+5. **Category & Difficulty Preferences:** **Data Science (916)** and **Finance (864)** lead enrollment volume, while **Beginner (3,573)** is the most popular difficulty level. Course rating exhibits a weak-to-moderate positive correlation with enrollment count ($r = 0.29$).
+6. **Teacher Experience & Rating Association:** Teacher experience correlates positively with teacher rating ($r = 0.60$, $p < 0.001$). Associated enrollments are heavily concentrated among senior instructors such as Yolanda Levine (3,061) and Kimberly Miller (3,025).
+7. **Stable Monthly Seasonality:** Enrollments remain steady across 2025 (762–899/month), peaking in **June 2025 (899)** and dipping in **October 2025 (762)**.
 
         ### Evidence-Based Educational Recommendations
-        - **Structured Progression Pathways:** Introduce guided multi-course learning tracks to transition the 1,620 single-course learners into second and third enrollments.
-        - **Catalog Balance Across Difficulty Tiers:** Expand Beginner modules in **Marketing** (currently 0 Beginner enrollments) and Advanced modules in **Programming** and **Artificial Intelligence** (currently 0 Advanced enrollments) to close curriculum gaps.
-        - **Inclusive Outreach Expansion:** Design targeted community outreach programs for adult learners aged **36+** who are currently unrepresented on the platform.
-        - **Faculty Mentorship Pairing:** Pair early-career teachers (1–3 years experience) with veteran faculty (15+ years) to share pedagogical practices associated with higher learner ratings.
+- **Structured Progression Pathways:** Introduce guided multi-course learning tracks to transition the 1,620 single-course learners into second and third enrollments.
+- **Catalog Balance Across Difficulty Tiers:** Expand Beginner modules in **Marketing** (currently 0 Beginner enrollments) and Advanced modules in **Programming** and **Artificial Intelligence** (currently 0 Advanced enrollments) to close curriculum gaps.
+- **Inclusive Outreach Expansion:** Design targeted community outreach programs for adult learners aged **36+** who are currently unrepresented on the platform.
+- **Faculty Mentorship Pairing:** Pair early-career teachers (1–3 years experience) with veteran faculty (15+ years) to share pedagogical practices associated with higher learner ratings.
         """
     )
+
+    st.divider()
+    st.subheader("Repeat-Enrollment Baseline & What-If Retention Simulator")
+    if filtered_df["UserID"].nunique() >= 10:
+        ret_metrics = train_retention_model(filtered_df)
+        m1, m2, m3 = st.columns(3)
+        with m1:
+            render_clean_kpi_card(
+                "Single-Course Learners",
+                f"{ret_metrics['single_course_users']:,}",
+                f"Out of {ret_metrics['total_users']:,} learners",
+            )
+        with m2:
+            render_clean_kpi_card(
+                "Baseline Classifier Accuracy",
+                f"{ret_metrics['accuracy']}%",
+                f"Test ROC-AUC: {ret_metrics['roc_auc']}",
+            )
+        with m3:
+            render_clean_kpi_card(
+                "Repeat Learners (>1 Course)",
+                f"{ret_metrics['repeat_users']:,}",
+                "Multi-course engaged users",
+            )
+
+        conv_rate = st.slider(
+            "Target % of Single-Course Learners Enrolling in a 2nd Course",
+            min_value=5,
+            max_value=50,
+            value=15,
+            step=5,
+        )
+        sim = simulate_second_course_lift(
+            single_course_users=ret_metrics["single_course_users"],
+            base_enrollments=len(filtered_df),
+            conversion_pct=conv_rate,
+        )
+        st.success(
+            f"At **{conv_rate}% conversion**, **+{sim['additional_enrollments']:,}** new enrollments are projected "
+            f"(**+{sim['lift_pct']}%** lift), bringing total enrollments from **{len(filtered_df):,}** to "
+            f"**{sim['projected_total_enrollments']:,}**."
+        )
+    else:
+        st.info("Select broader filters with at least 10 unique learners to run the retention model and what-if simulator.")
